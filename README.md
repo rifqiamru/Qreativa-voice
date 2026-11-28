@@ -11,6 +11,7 @@ Mesin: **OmniVoice** (k2-fsa), model TTS zero-shot open-source dengan 600+ bahas
 - **Clone Voice**: upload atau rekam suara referensi. Transkripnya bisa diisi otomatis lewat Whisper.
 - **Suara Tersimpan**: simpan hasil clone (misal `rifqi_promo`) supaya bisa dipakai berulang tanpa upload ulang.
 - **Normalisasi teks Indonesia**: `Rp 750.000/org` dibaca "tujuh ratus lima puluh ribu rupiah per orang". Ini juga berlaku untuk jam, tanggal, persen, nomor HP, `anak2`, `yg/utk/dll`, dan sejenisnya.
+- **Lafal Arab untuk konten Islami** (aktif bawaan, bisa dimatikan di Pengaturan): istilah Islami ditulis ulang sesuai tajwid sebelum dibacakan. Contohnya Allah → *Alloh*, Rasulullah → *Rosululloh*, SWT → *subhanahu wata'ala*, SAW/ﷺ → *shollallohu 'alaihi wasallam*, insya Allah, masya Allah, subhanallah, Allahu akbar, astaghfirullah, bismillahirrahmanirrahim, inna lillahi, r.a., dan a.s. Lam tetap dibaca tipis setelah kasrah, misalnya *alhamdulillah* dan *bismillah*.
 - Output **WAV 24 kHz, 16-bit, mono** di folder `hasil/`. Lokasi folder bisa diubah lewat env var `QREATIVA_HASIL` dan `QREATIVA_SUARA`.
 
 ## Cara jalan

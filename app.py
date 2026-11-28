@@ -13,7 +13,7 @@ import numpy as np
 import soundfile as sf
 import gradio as gr
 
-from teks_id import normalisasi
+from teks_id import lafal_islami, normalisasi
 
 ROOT = Path(__file__).parent
 # Folder output & preset suara bisa dipindah lewat env var (misal ke Google Drive di Colab).
@@ -70,10 +70,12 @@ def _simpan_wav(audio: np.ndarray, label: str) -> str:
     return str(path)
 
 
-def _siapkan_teks(teks: str, pakai_normalisasi: bool) -> str:
+def _siapkan_teks(teks: str, pakai_normalisasi: bool, islami: bool = False) -> str:
     teks = (teks or "").strip()
     if not teks:
         raise gr.Error("Teks masih kosong.")
+    if islami:                              # sebelum normalisasi, supaya SWT/SAW tidak jadi singkatan lain
+        teks = lafal_islami(teks)
     return normalisasi(teks) if pakai_normalisasi else teks
 
 
@@ -89,8 +91,8 @@ def daftar_suara():
 
 
 # ------------------------------------------------------------ handlers -----
-def tts_bawaan(teks, gender, usia, nada, bisik, kecepatan, kualitas, norm):
-    teks_final = _siapkan_teks(teks, norm)
+def tts_bawaan(teks, gender, usia, nada, bisik, kecepatan, kualitas, norm, islami):
+    teks_final = _siapkan_teks(teks, norm, islami)
     atribut = [a for a in (gender, usia, nada) if a and a != "otomatis"]
     if bisik:
         atribut.append("whisper")
@@ -127,9 +129,9 @@ def _cek_ref(ref_audio, izin):
         gr.Warning(f"Referensi {info.duration:.0f} dtk. Idealnya 3–10 dtk; potong bagian terbersih.")
 
 
-def clone_generate(ref_audio, ref_text, izin, teks, kecepatan, kualitas, norm):
+def clone_generate(ref_audio, ref_text, izin, teks, kecepatan, kualitas, norm, islami):
     _cek_ref(ref_audio, izin)
-    teks_final = _siapkan_teks(teks, norm)
+    teks_final = _siapkan_teks(teks, norm, islami)
     ref_text = (ref_text or "").strip() or _transkrip(ref_audio)
     audio = model().generate(text=teks_final, ref_audio=ref_audio, ref_text=ref_text,
                              **_kwargs_gen(kecepatan, kualitas))[0]
@@ -148,14 +150,14 @@ def clone_simpan(ref_audio, ref_text, izin, nama):
     return ref_text, gr.update(choices=daftar_suara(), value=nama)
 
 
-def tersimpan_generate(nama, teks, kecepatan, kualitas, norm):
+def tersimpan_generate(nama, teks, kecepatan, kualitas, norm, islami):
     if not nama:
         raise gr.Error("Pilih suara dulu.")
     from omnivoice import VoiceClonePrompt
     path = DIR_VOICE / f"{nama}.pt"
     if not path.exists():
         raise gr.Error("File suara tidak ditemukan. Klik Muat ulang.")
-    teks_final = _siapkan_teks(teks, norm)
+    teks_final = _siapkan_teks(teks, norm, islami)
     prompt = VoiceClonePrompt.load(str(path))
     audio = model().generate(text=teks_final, voice_clone_prompt=prompt,
                              **_kwargs_gen(kecepatan, kualitas))[0]
@@ -256,7 +258,9 @@ def _opsi_umum():
             kualitas = gr.Slider(8, 48, value=32, step=4, label="Kualitas (langkah decoding)",
                                  info="16 = cepat, 32 = standar, 48 = paling halus")
         norm = gr.Checkbox(True, label="Normalisasi teks Indonesia (angka, Rp, %, jam, tanggal, singkatan)")
-    return kecepatan, kualitas, norm
+        islami = gr.Checkbox(True, label="Lafal Arab untuk istilah Islami (Allah → Alloh, Rasulullah → "
+                                         "Rosululloh, SWT, SAW, insya Allah, dll.)")
+    return kecepatan, kualitas, norm, islami
 
 
 def build_ui():
@@ -272,14 +276,14 @@ def build_ui():
                 usia = gr.Dropdown(_opsi(USIA), value="young adult", label="Usia")
                 nada = gr.Dropdown(_opsi(NADA), value="moderate pitch", label="Nada")
                 bisik = gr.Checkbox(False, label="Berbisik" + SEP + "whisper")
-            k1, q1, n1 = _opsi_umum()
+            k1, q1, n1, i1 = _opsi_umum()
             gr.Markdown("<small>Mode ini paling bagus untuk draft. Untuk logat Indonesia yang "
                         "paling natural & konsisten, pakai **Clone Voice** dengan rekaman orang "
                         "Indonesia.</small>")
             b1 = gr.Button("Buat Suara", variant="primary")
             o1 = gr.Audio(label="Hasil (.wav)", type="filepath")
             tn1 = gr.Textbox(label="Teks yang dibacakan (setelah normalisasi)", interactive=False)
-            b1.click(tts_bawaan, [t1, gender, usia, nada, bisik, k1, q1, n1], [o1, tn1])
+            b1.click(tts_bawaan, [t1, gender, usia, nada, bisik, k1, q1, n1, i1], [o1, tn1])
 
         with gr.Tab("Clone Voice"):
             gr.Markdown("**1. Referensi suara** — rekaman 3–10 detik, satu orang, tanpa musik, "
@@ -294,7 +298,7 @@ def build_ui():
                                             "dari pemiliknya.")
             gr.Markdown("**2. Teks yang ingin diucapkan**")
             t2 = gr.Textbox(CONTOH, lines=5, label="Teks")
-            k2, q2, n2 = _opsi_umum()
+            k2, q2, n2, i2 = _opsi_umum()
             b2 = gr.Button("Buat Suara Clone", variant="primary")
             o2 = gr.Audio(label="Hasil (.wav)", type="filepath")
             tn2 = gr.Textbox(label="Teks yang dibacakan", interactive=False)
@@ -310,18 +314,18 @@ def build_ui():
                 b_reload = gr.Button("Muat ulang", scale=1)
                 b_del = gr.Button("Hapus", variant="stop", scale=1)
             t3 = gr.Textbox(CONTOH, lines=6, label="Teks")
-            k3, q3, n3 = _opsi_umum()
+            k3, q3, n3, i3 = _opsi_umum()
             b3 = gr.Button("Buat Suara", variant="primary")
             o3 = gr.Audio(label="Hasil (.wav)", type="filepath")
             tn3 = gr.Textbox(label="Teks yang dibacakan", interactive=False)
 
         # events clone / tersimpan
         b_tr.click(transkrip_ref, ref, ref_txt)
-        b2.click(clone_generate, [ref, ref_txt, izin, t2, k2, q2, n2], [o2, ref_txt, tn2])
+        b2.click(clone_generate, [ref, ref_txt, izin, t2, k2, q2, n2, i2], [o2, ref_txt, tn2])
         b_save.click(clone_simpan, [ref, ref_txt, izin, nama_baru], [ref_txt, pilih])
         b_reload.click(lambda: gr.update(choices=daftar_suara()), None, pilih)
         b_del.click(hapus_suara, pilih, pilih)
-        b3.click(tersimpan_generate, [pilih, t3, k3, q3, n3], [o3, tn3])
+        b3.click(tersimpan_generate, [pilih, t3, k3, q3, n3, i3], [o3, tn3])
 
         gr.Markdown(f"<small>Semua file WAV tersimpan di folder <code>{DIR_OUT.name}/</code>. "
                     "Gunakan clone voice hanya untuk suara sendiri atau yang sudah memberi izin.</small>")

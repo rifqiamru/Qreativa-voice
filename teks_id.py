@@ -66,7 +66,7 @@ _SINGKATAN = {
     "blm": "belum", "jg": "juga", "dll": "dan lain-lain", "dsb": "dan sebagainya",
     "dst": "dan seterusnya", "tsb": "tersebut", "spt": "seperti", "sbg": "sebagai",
     "bpk": "bapak", "ibu2": "ibu-ibu", "kak": "kak", "min": "min",
-    "wa": "WhatsApp", "ig": "Instagram", "jl": "jalan", "jln": "jalan",
+    "ig": "Instagram", "jl": "jalan", "jln": "jalan",
     "no": "nomor", "tlp": "telepon", "telp": "telepon", "hp": "HP",
     "kg": "kilogram", "km": "kilometer", "cm": "sentimeter", "gr": "gram",
     "pcs": "pieces", "org": "orang", "pax": "pax", "hr": "hari", "mlm": "malam",
@@ -76,8 +76,64 @@ _SINGKATAN = {
 }
 
 
+# ------------------------------------------------------------ lafal Islami ---
+# Istilah Islami ditulis ulang secara fonetis supaya TTS mengucapkannya sesuai lafal Arab.
+# Lam pada lafaz Allah dibaca tebal (Alloh) setelah fathah/dhammah, dan tetap tipis setelah
+# kasrah (bismillah, alhamdulillah, lillahi, billahi) — sesuai kaidah tajwid.
+_A = r"[a']?"   # toleransi ejaan: allah / alloh, laa / la, dsb.
+_ISLAMI = [
+    (r"bismillah\s*(?:ir)?\s*-?\s*rahmanir\s*-?\s*rahim", "bismillaahir rohmaanir rohiim"),
+    (r"inna\s+lillahi\s+wa\s*inna\s+ilaihi\s+raji'?\s*un", "innaa lillaahi wainnaa ilaihi rooji'uun"),
+    (r"la" + _A + r"\s+ila" + _A + r"ha\s+illall[ao]h", "laa ilaaha illalloh"),
+    (r"in\s*sy?h?a\s*'?\s*all[ao]h", "insya Alloh"),
+    (r"ma\s*sy?h?a\s*'?\s*all[ao]h", "masya Alloh"),
+    (r"subhanall[ao]h(?:u)?", "subhanalloh"),
+    (r"astaghfirull[ao]h(?:al)?\s*'?\s*'?a[dz]{1,2}h?i{1,2}m", "astaghfirullohal 'adziim"),
+    (r"astaghfirull[ao]h", "astaghfirulloh"),
+    (r"all[ao]hu\s+akbar", "allohu akbar"),
+    (r"wall[ao]hu\s+a'?\s*lam\s+bi\s*-?\s*sh?[ao]wa{1,2}b", "wallohu a'lam bishshowaab"),
+    (r"wall[ao]hu\s+a'?\s*lam", "wallohu a'lam"),
+    (r"wall[ao]hi", "wallohi"),
+    (r"jazakall[ao]h(?:u)?", "jazakallohu"),
+    (r"khair[ao]n", "khoiron"),
+    (r"barakall[ao]h(?:u)?", "baarokallohu"),
+    (r"rasulull[ao]h", "rosululloh"),
+    (r"rasul", "rosul"),
+    (r"all[ao]humm?a", "allohumma"),
+    (r"all[ao]h", "alloh"),
+    # singkatan / simbol
+    (r"s\.?\s*w\.?\s*t\.?|\ufdfb", "subhanahu wata'ala"),
+    # SAW: huruf besar / bertitik / simbol; "saw" huruf kecil hanya setelah nama Nabi
+    (r"(?-i:SAW|Saw|S\.\s*A\.\s*W\.?|s\.\s*a\.\s*w\.?)|\ufdfa"
+     r"|(?<=muhammad )saw|(?<=rosululloh )saw|(?<=nabi )saw|(?<=rosul )saw",
+     "shollallohu 'alaihi wasallam"),
+    (r"a\.\s*s\.", "'alaihissalam"),
+    (r"r\.\s*a\.", "rodhiyallohu 'anhu"),
+]
+_ISLAMI = [(re.compile(r"(?<![\w'])(?:" + p + r")(?![\w'])", re.I), g) for p, g in _ISLAMI]
+
+
+def lafal_islami(teks: str) -> str:
+    """'Rasulullah SAW' -> 'Rosululloh shollallohu 'alaihi wasallam'."""
+    def _ganti(m, ganti):
+        hasil = ganti
+        asli = m.group(0)
+        if asli[0].isupper() and not asli.isupper() and hasil[0].isalpha():  # Allah -> Alloh, SWT tetap kecil
+            hasil = hasil[0].upper() + hasil[1:]
+        # "a.s." di akhir kalimat: titiknya juga penutup kalimat, jangan sampai hilang
+        if asli.endswith(".") and re.match(r"\s*(?:$|[A-Z\n])", m.string[m.end():]):
+            hasil += "."
+        return hasil
+    for pola, ganti in _ISLAMI:
+        teks = pola.sub(lambda m, g=ganti: _ganti(m, g), teks)
+    return teks
+
+
 def normalisasi(teks: str) -> str:
     t = teks
+
+    # WA = WhatsApp hanya bila huruf besar "WA" atau diikuti nomor (bukan "wa" Arab: wa inna, dsb.)
+    t = re.sub(r"\bWA\b|\b[Ww][Aa]\b(?=\s*[:.]?\s*\+?\d)", "WhatsApp", t)
 
     # Rp 1.500.000 / Rp1,5 juta / 1,5jt
     t = re.sub(r"[Rr]p\.?\s?([\d.,]+)\s?(rb|ribu|jt|juta|m|miliar)?\b",
@@ -139,6 +195,17 @@ if __name__ == "__main__":
         "Hubungi WA 081234567890 utk info lbh lanjut.",
         "Diskon 2,5jt khusus pemesan ke-3, anak2 gratis.",
         "Tahun 2026 ada 150 peserta, dll.",
+        "Hub wa 0812-3456 atau WA kami.",
     ]
     for c in contoh:
         print(c, "\n  ->", normalisasi(c))
+    islami = [
+        "Bismillahirrahmanirrahim. Alhamdulillah, Allah SWT memberi rezeki.",
+        "Rasulullah SAW bersabda, insya Allah kita bisa. Masya Allah!",
+        "Subhanallah, Allahu Akbar. Astaghfirullahal'adzim.",
+        "Inna lillahi wa inna ilaihi raji'un. Wallahu a'lam bishawab.",
+        "La ilaha illallah. Jazakallah khairan, barakallahu fiikum.",
+        "Abu Bakar r.a. dan Nabi Musa a.s. Nabi Muhammad \ufdfa.",
+    ]
+    for c in islami:
+        print(c, "\n  ->", normalisasi(lafal_islami(c)))
