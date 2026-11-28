@@ -7,6 +7,7 @@ Aplikasi web lokal untuk mengubah teks bahasa Indonesia menjadi suara (.wav), te
 Mesin: **OmniVoice** (k2-fsa), model TTS zero-shot open-source dengan 600+ bahasa. Bahasa Indonesia termasuk yang didukung, dan pada benchmark paper-nya kemiripan suaranya lebih tinggi dari ElevenLabs.
 
 ## Fitur
+- **Google TTS**: pakai voice Google Cloud Text-to-Speech dengan API key Anda sendiri. Voice, kecepatan, dan nada bisa disimpan sebagai **karakter** (misalnya `koda`), lalu tinggal dipilih tiap kali membuat suara. Teks panjang otomatis dipecah per kalimat lalu disambung jadi satu WAV. Normalisasi teks dan lafal Islami juga berlaku di sini.
 - **Suara Bawaan**: pilih jenis kelamin, usia, dan nada, tanpa rekaman. Nama karakter tampil dalam bahasa Indonesia (Perempuan, Dewasa muda, Sedang, dst.) dengan nama aslinya (female, young adult, moderate pitch) dalam huruf kecil di sebelahnya.
 - **Clone Voice**: upload atau rekam suara referensi. Transkripnya bisa diisi otomatis lewat Whisper.
 - **Suara Tersimpan**: simpan hasil clone (misal `rifqi_promo`) supaya bisa dipakai berulang tanpa upload ulang.
@@ -37,6 +38,14 @@ Saat pertama kali generate, aplikasi akan download model (±2–3 GB).
 | Mac M1/M2/M3 | cukup cepat |
 | CPU saja | bisa, tapi lambat (puluhan detik per kalimat) |
 
+## Google TTS (API key)
+1. Di https://console.cloud.google.com buat atau pilih project, lalu enable **Cloud Text-to-Speech API**. Google mensyaratkan billing aktif, tetapi ada kuota gratis per bulan. Cek angkanya di halaman harga Google Cloud TTS.
+2. Buat API key di **APIs & Services → Credentials → Create credentials → API key**. Sebaiknya batasi key itu hanya untuk Cloud Text-to-Speech API.
+3. Di Colab, simpan key sebagai secret `GOOGLE_TTS_API_KEY` (ikon kunci di panel kiri) dan aktifkan *Notebook access*. Di PC, set env var `GOOGLE_TTS_API_KEY`, atau tempel key langsung di tab Google TTS (tidak disimpan).
+4. Di tab **Google TTS**, klik **Muat daftar voice**, pilih voice yang biasa Anda pakai, atur kecepatan dan nada, lalu simpan sebagai karakter `koda`.
+
+Jangan membagikan API key di chat, screenshot, atau commit ke GitHub.
+
 ## Tips supaya logat Indonesianya natural
 1. **Logat ikut referensi.** Untuk logat Indonesia yang paling natural, clone dari rekaman orang Indonesia yang berbicara bahasa Indonesia. Kalau referensinya bahasa Inggris, hasilnya akan terdengar seperti bule berbahasa Indonesia.
 2. Referensi idealnya **5–10 detik**, satu orang, tanpa musik atau gema, dengan intonasi yang mirip dengan output yang diinginkan (ceria untuk iklan, tenang untuk narasi).
@@ -52,7 +61,8 @@ Saat pertama kali generate, aplikasi akan download model (±2–3 GB).
 ```
 app.py              aplikasi (Gradio)
 teks_id.py          normalisasi teks Indonesia (bisa dipakai terpisah)
+google_tts.py       Google Cloud TTS (REST + API key) dan preset karakter
 QreativaVoice_Colab.ipynb versi Google Colab
 hasil/              output .wav
-suara_tersimpan/    preset suara clone (.pt)
+suara_tersimpan/    preset suara clone (.pt) dan karakter Google (karakter_google.json)
 ```

@@ -1,6 +1,7 @@
 """Qreativa Voice — TTS bahasa Indonesia + clone voice, output .wav
 
-Mesin: OmniVoice (k2-fsa) — model TTS zero-shot 600+ bahasa, termasuk Indonesia.
+Mesin: OmniVoice (k2-fsa) — model TTS zero-shot 600+ bahasa, termasuk Indonesia —
+dan Google Cloud Text-to-Speech (pakai API key) untuk karakter seperti "koda".
 Jalankan:  python app.py   lalu buka http://127.0.0.1:7860
 """
 import argparse
@@ -13,6 +14,7 @@ import numpy as np
 import soundfile as sf
 import gradio as gr
 
+import google_tts as gtts
 from teks_id import lafal_islami, normalisasi
 
 ROOT = Path(__file__).parent
@@ -59,14 +61,14 @@ def _slug(s: str) -> str:
     return s[:40] or "suara"
 
 
-def _simpan_wav(audio: np.ndarray, label: str) -> str:
+def _simpan_wav(audio: np.ndarray, label: str, sr: int | None = None) -> str:
     audio = np.asarray(audio, dtype=np.float32).squeeze()
     puncak = np.abs(audio).max() if audio.size else 0
     if puncak > 0.99:                       # cegah clipping
         audio = audio / puncak * 0.95
     nama = f"{time.strftime('%Y%m%d_%H%M%S')}_{_slug(label)}.wav"
     path = DIR_OUT / nama
-    sf.write(path, audio, _sr(), subtype="PCM_16")   # WAV 16-bit, 24 kHz mono
+    sf.write(path, audio, sr or _sr(), subtype="PCM_16")   # WAV 16-bit, 24 kHz mono
     return str(path)
 
 
@@ -171,6 +173,75 @@ def hapus_suara(nama):
     return gr.update(choices=daftar_suara(), value=None)
 
 
+# -------------------------------------------------------- Google TTS -------
+def _gtts_error(fn):
+    def bungkus(*a):
+        try:
+            return fn(*a)
+        except gtts.GoogleTTSError as e:
+            raise gr.Error(str(e))
+        except gtts.requests.RequestException as e:
+            raise gr.Error(f"Tidak bisa menghubungi Google TTS: {e.__class__.__name__}")
+    bungkus.__name__ = fn.__name__
+    return bungkus
+
+
+def daftar_karakter():
+    return sorted(gtts.muat_karakter(DIR_VOICE))
+
+
+@_gtts_error
+def g_muat_voice(key_manual, voice_sekarang):
+    voices = gtts.daftar_voice(gtts.api_key(key_manual))
+    if not voices:
+        raise gr.Error("Tidak ada voice bahasa Indonesia yang ditemukan.")
+    pilihan = [(v["name"] + SEP + v["gender"].lower() if v["gender"] else v["name"], v["name"])
+               for v in voices]
+    gr.Info(f"{len(voices)} voice bahasa Indonesia dimuat.")
+    nilai = voice_sekarang if voice_sekarang in {v["name"] for v in voices} else voices[0]["name"]
+    return gr.update(choices=pilihan, value=nilai)
+
+
+def g_pilih_karakter(nama):
+    k = gtts.muat_karakter(DIR_VOICE).get(nama or "")
+    if not k:
+        return gr.update(), gr.update(), gr.update()
+    return gr.update(value=k["voice"]), k["kecepatan"], k["nada"]
+
+
+def g_awal():
+    """Saat halaman dibuka: segarkan daftar karakter, pilih 'koda' (atau yang pertama)."""
+    daftar = daftar_karakter()
+    nama = "koda" if "koda" in daftar else (daftar[0] if daftar else None)
+    return (gr.update(choices=daftar, value=nama), *g_pilih_karakter(nama))
+
+
+def g_simpan_karakter(nama, voice, kecepatan, nada):
+    nama = _slug(nama or "")
+    if not nama or nama == "suara":
+        raise gr.Error("Isi nama karakter, misal: koda")
+    if not voice:
+        raise gr.Error("Pilih voice Google dulu.")
+    gtts.simpan_karakter(DIR_VOICE, nama, voice, kecepatan, nada)
+    gr.Info(f"Karakter '{nama}' tersimpan.")
+    return gr.update(choices=daftar_karakter(), value=nama)
+
+
+def g_hapus_karakter(nama):
+    if nama:
+        gtts.hapus_karakter(DIR_VOICE, nama)
+        gr.Info(f"Karakter '{nama}' dihapus.")
+    return gr.update(choices=daftar_karakter(), value=None)
+
+
+@_gtts_error
+def g_generate(key_manual, karakter, voice, kecepatan, nada, teks, norm, islami):
+    key = gtts.api_key(key_manual)
+    teks_final = _siapkan_teks(teks, norm, islami)
+    audio = gtts.sintesis(teks_final, voice, key, kecepatan, nada)
+    return _simpan_wav(audio, karakter or voice or "google", sr=gtts.SR), teks_final
+
+
 # ------------------------------------------------------------------ UI -----
 CONTOH = ("Halo, selamat datang di HQ Tour. Paket wisata Jogja dua hari satu malam "
           "mulai Rp 750.000/org, sudah termasuk bus, hotel, dan makan. "
@@ -187,6 +258,9 @@ code {background: #1f1f24 !important; color: #a7f3d0 !important; padding: 1px 6p
 .options {background: #1a1a1f !important; border: 1px solid #2e2e35 !important}
 .options li {color: #e7e7ea !important}
 .options li.active, .options li:hover {background: #24242a !important}
+.toast-body {background: #1a1a1f !important; border-color: #2e2e35 !important}
+.toast-body * {color: #e7e7ea}
+.toast-title.error, .toast-title.error * {color: #f87171 !important}
 """
 
 TEMA = gr.themes.Base(
@@ -268,6 +342,49 @@ def build_ui():
     with gr.Blocks(title="Qreativa Voice — TTS Indonesia", **lama) as demo:
         gr.Markdown("# Qreativa Voice\nText-to-speech bahasa Indonesia · clone voice · output WAV",
                     elem_id="judul")
+
+        with gr.Tab("Google TTS"):
+            ada_key = bool(os.environ.get("GOOGLE_TTS_API_KEY"))
+            with gr.Row():
+                g_karakter = gr.Dropdown(daftar_karakter(), label="Karakter", scale=4,
+                                         value=("koda" if "koda" in daftar_karakter() else None))
+                g_del = gr.Button("Hapus", variant="stop", scale=1)
+            tg = gr.Textbox(CONTOH, lines=6, label="Teks")
+            with gr.Accordion("Atur karakter & voice Google", open=not daftar_karakter()):
+                g_key = gr.Textbox(label="API key Google (opsional)", type="password",
+                                   placeholder=("Sudah diambil dari secret GOOGLE_TTS_API_KEY"
+                                                if ada_key else "Tempel API key di sini"),
+                                   info="Tidak disimpan. Di Colab lebih aman lewat Secrets "
+                                        "(ikon kunci di kiri) dengan nama GOOGLE_TTS_API_KEY.")
+                with gr.Row():
+                    g_voice = gr.Dropdown([], label="Voice Google", allow_custom_value=True,
+                                          scale=4, info="Klik Muat daftar voice, atau ketik nama "
+                                                        "voice, misal id-ID-Wavenet-A")
+                    g_muat = gr.Button("Muat daftar voice", scale=1)
+                with gr.Row():
+                    g_speed = gr.Slider(0.5, 2.0, value=1.0, step=0.05, label="Kecepatan bicara")
+                    g_pitch = gr.Slider(-10, 10, value=0, step=0.5, label="Nada (semitone)",
+                                        info="Tidak berlaku untuk voice Chirp")
+                with gr.Row():
+                    g_nama = gr.Textbox(label="Simpan sebagai karakter", placeholder="contoh: koda",
+                                        scale=3)
+                    g_save = gr.Button("Simpan karakter", scale=1)
+            with gr.Accordion("Pengaturan teks", open=False):
+                g_norm = gr.Checkbox(True, label="Normalisasi teks Indonesia (angka, Rp, %, jam, "
+                                                 "tanggal, singkatan)")
+                g_islami = gr.Checkbox(True, label="Lafal Arab untuk istilah Islami (Allah → Alloh, "
+                                                   "Rasulullah → Rosululloh, SWT, SAW, dll.)")
+            bg = gr.Button("Buat Suara", variant="primary")
+            og = gr.Audio(label="Hasil (.wav)", type="filepath")
+            tng = gr.Textbox(label="Teks yang dibacakan", interactive=False)
+
+            g_muat.click(g_muat_voice, [g_key, g_voice], g_voice)
+            g_karakter.change(g_pilih_karakter, g_karakter, [g_voice, g_speed, g_pitch])
+            g_save.click(g_simpan_karakter, [g_nama, g_voice, g_speed, g_pitch], g_karakter)
+            g_del.click(g_hapus_karakter, g_karakter, g_karakter)
+            bg.click(g_generate, [g_key, g_karakter, g_voice, g_speed, g_pitch, tg, g_norm, g_islami],
+                     [og, tng])
+            demo.load(g_awal, None, [g_karakter, g_voice, g_speed, g_pitch])
 
         with gr.Tab("Suara Bawaan"):
             t1 = gr.Textbox(CONTOH, lines=6, label="Teks")

@@ -2,3 +2,4 @@ omnivoice>=0.2.1
 gradio
 soundfile
 numpy
+requests
