@@ -21,7 +21,7 @@ Mesin: **OmniVoice** (k2-fsa), model TTS zero-shot open-source dengan 600+ bahas
 3. **Runtime → Run all**. Saat diminta, izinkan akses Google Drive.
 4. Klik link `gradio.live` yang muncul.
 
-Model (±3 GB), file WAV, dan preset suara disimpan di Google Drive, folder `My Drive/Qreativa Voice`. Model cukup di-download sekali; sesi berikutnya tinggal dimuat dari Drive, dan preset clone voice tidak hilang. Kalau tidak mau pakai Drive, ubah `SIMPAN_DI_DRIVE = False` di sel nomor 2.
+File WAV dan preset suara disimpan di Google Drive, folder `My Drive/Qreativa Voice`, jadi preset clone voice tidak hilang antarsesi. Model (±3 GB) di-download ke disk Colab setiap sesi, biasanya hanya ±1 menit. Kalau tidak mau pakai Drive, ubah `SIMPAN_DI_DRIVE = False` di sel nomor 2.
 
 ### Opsi B — Laptop/PC Windows
 1. Install Python 3.10–3.12 dari python.org (centang *Add to PATH*)
