@@ -16,10 +16,11 @@ import gradio as gr
 from teks_id import normalisasi
 
 ROOT = Path(__file__).parent
-DIR_OUT = ROOT / "hasil"
-DIR_VOICE = ROOT / "suara_tersimpan"
-DIR_OUT.mkdir(exist_ok=True)
-DIR_VOICE.mkdir(exist_ok=True)
+# Folder output & preset suara bisa dipindah lewat env var (misal ke Google Drive di Colab).
+DIR_OUT = Path(os.environ.get("QREATIVA_HASIL") or ROOT / "hasil")
+DIR_VOICE = Path(os.environ.get("QREATIVA_SUARA") or ROOT / "suara_tersimpan")
+DIR_OUT.mkdir(parents=True, exist_ok=True)
+DIR_VOICE.mkdir(parents=True, exist_ok=True)
 
 GRADIO6 = int(gr.__version__.split(".")[0]) >= 6
 MODEL_ID = os.environ.get("QREATIVA_MODEL") or os.environ.get("SUARAID_MODEL", "k2-fsa/OmniVoice")

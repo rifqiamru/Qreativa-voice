@@ -9,14 +9,17 @@ Mesin: **OmniVoice** (k2-fsa), model TTS zero-shot open-source dengan 600+ bahas
 - **Clone Voice**: upload atau rekam suara referensi. Transkripnya bisa diisi otomatis lewat Whisper.
 - **Suara Tersimpan**: simpan hasil clone (misal `rifqi_promo`) supaya bisa dipakai berulang tanpa upload ulang.
 - **Normalisasi teks Indonesia**: `Rp 750.000/org` dibaca "tujuh ratus lima puluh ribu rupiah per orang". Ini juga berlaku untuk jam, tanggal, persen, nomor HP, `anak2`, `yg/utk/dll`, dan sejenisnya.
-- Output **WAV 24 kHz, 16-bit, mono** di folder `hasil/`.
+- Output **WAV 24 kHz, 16-bit, mono** di folder `hasil/`. Lokasi folder bisa diubah lewat env var `QREATIVA_HASIL` dan `QREATIVA_SUARA`.
 
 ## Cara jalan
 
 ### Opsi A — Google Colab (paling mudah, GPU gratis)
 1. Buka https://colab.research.google.com, lalu pilih **Upload** → `QreativaVoice_Colab.ipynb`
 2. **Runtime → Change runtime type → T4 GPU**
-3. **Runtime → Run all**, lalu klik link `gradio.live` yang muncul
+3. **Runtime → Run all**. Saat diminta, izinkan akses Google Drive.
+4. Klik link `gradio.live` yang muncul.
+
+Model (±3 GB), file WAV, dan preset suara disimpan di Google Drive, folder `My Drive/Qreativa Voice`. Model cukup di-download sekali; sesi berikutnya tinggal dimuat dari Drive, dan preset clone voice tidak hilang. Kalau tidak mau pakai Drive, ubah `SIMPAN_DI_DRIVE = False` di sel nomor 2.
 
 ### Opsi B — Laptop/PC Windows
 1. Install Python 3.10–3.12 dari python.org (centang *Add to PATH*)
