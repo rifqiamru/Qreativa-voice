@@ -1,5 +1,7 @@
 # Qreativa Voice — TTS Bahasa Indonesia + Clone Voice
 
+[![Buka di Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rifqiamru/Qreativa-voice/blob/main/QreativaVoice_Colab.ipynb)
+
 Aplikasi web lokal untuk mengubah teks bahasa Indonesia menjadi suara (.wav), termasuk clone voice dari rekaman 3–10 detik.
 
 Mesin: **OmniVoice** (k2-fsa), model TTS zero-shot open-source dengan 600+ bahasa. Bahasa Indonesia termasuk yang didukung, dan pada benchmark paper-nya kemiripan suaranya lebih tinggi dari ElevenLabs.
@@ -14,7 +16,7 @@ Mesin: **OmniVoice** (k2-fsa), model TTS zero-shot open-source dengan 600+ bahas
 ## Cara jalan
 
 ### Opsi A — Google Colab (paling mudah, GPU gratis)
-1. Buka https://colab.research.google.com, lalu pilih **Upload** → `QreativaVoice_Colab.ipynb`
+1. Klik tombol **Open in Colab** di atas, atau buka langsung: https://colab.research.google.com/github/rifqiamru/Qreativa-voice/blob/main/QreativaVoice_Colab.ipynb
 2. **Runtime → Change runtime type → T4 GPU**
 3. **Runtime → Run all**. Saat diminta, izinkan akses Google Drive.
 4. Klik link `gradio.live` yang muncul.
